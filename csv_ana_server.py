@@ -16,17 +16,15 @@
 # =============================================================================
 
 import requests
-import matplotlib
 import pandas as pd
-import matplotlib.pyplot as plt
-import matplotlib.patheffects as path_effects
 import numpy as np
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import plotly.io as pio
 from datetime import datetime, timedelta
 import json
 import os
 import re
-from matplotlib.colors import LinearSegmentedColormap
-from matplotlib import cm
 import warnings
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
@@ -34,17 +32,7 @@ from flask_socketio import SocketIO, emit
 import threading
 import queue
 warnings.filterwarnings('ignore')
-
-# Optional imports for enhanced visualizations
-try:
-    import seaborn as sns
-    HAS_SEABORN = True
-except ImportError:
-    HAS_SEABORN = False
-
-# Configure matplotlib for server mode (no GUI to avoid threading issues)
-matplotlib.use('Agg')  # Use non-interactive backend
-matplotlib.rcParams['figure.max_open_warning'] = 0  # Disable warning for multiple open figures
+HAS_SEABORN = False
 
 # For server mode - save charts and auto-open them
 import uuid
@@ -63,7 +51,7 @@ def get_next_figure_number():
     return _figure_counter
 
 def save_chart(fig, chart_name):
-    """Save chart to file and return filename (NO AUTO-OPEN)"""
+    """Save Plotly figure to PNG and return filename"""
     chart_id = str(uuid.uuid4())[:8]
     filename = f"{chart_name}_{chart_id}.png"
     filepath = os.path.join(CHARTS_DIR, filename)
@@ -71,16 +59,12 @@ def save_chart(fig, chart_name):
     # Update workflow to generating graph stage
     update_workflow_stage('generating_graph', 90)
     
-    # Save the chart
-    fig.savefig(filepath, dpi=300, bbox_inches='tight', 
-                facecolor=COLOR_PALETTES[CURRENT_PALETTE]['light'], edgecolor='none')
-    plt.close(fig)  # Close to free memory
+    # Save using kaleido with enhanced quality
+    pio.write_image(fig, filepath, format='png', scale=2, width=fig.layout.width, height=fig.layout.height)
     
     # Update workflow to displaying graph stage
     update_workflow_stage('displaying_graph', 100)
     
-    # REMOVED: Auto-opening on desktop
-    # Just save and return filename for React client
     print(f"📊 Chart saved: {filename}")
     print(f"🔗 React client can access at: http://localhost:5001/chart/{filename}")
     
@@ -350,7 +334,7 @@ def get_fallback_response():
 
 📈 **Advanced Analytics:**
 • "How do our daily numbers compare for last week?" (Performance benchmarking)
-• "Show me patterns across the past 3 months" (Heatmap analysis)
+
 • "What's the relationship between our metrics for last quarter?" (Comprehensive summary)
 
 📅 **Natural Language Date Support:**
@@ -381,282 +365,6 @@ The system now understands conversational date expressions naturally!
 🎯 **The LLM understands natural language and automatically converts it to proper date ranges!**
 
 📋 Type 'help' for all commands or 'list open plots' to see current charts."""
-
-# Dark Metallic & Gradient Color Palettes - Sophisticated Deep Tones
-COLOR_PALETTES = {
-    'website_perfect_match': {
-        'primary': '#1e293b',        # Dark slate (matches your card headings)
-        'secondary': '#334155',      # Medium slate (secondary elements)
-        'accent': '#3b82f6',        # Bright blue (primary buttons)
-        'success': '#10b981',       # Emerald green (success states)
-        'warning': '#f59e0b',       # Amber (warning states)
-        'info': '#0ea5e9',          # Sky blue (info elements)
-        'light': '#ffffff',         # Pure white (matches your card text)
-        'dark': '#000000',          # Pure black (matches your background)
-        'colors': [
-            '#3b82f6',              # Primary blue (your main accent)
-            '#60a5fa',              # Light blue (button gradients)
-            '#93c5fd',              # Lighter blue (glass effects)
-            '#1e293b',              # Dark slate (card backgrounds)
-            '#334155',              # Medium slate (secondary)
-            '#0ea5e9',              # Sky blue (info)
-            '#0369a1',              # Dark blue (deep accents)
-            '#1e40af',              # Royal blue (rich accents)
-            '#ffffff',              # White (highlights)
-            '#f1f5f9'               # Light gray (subtle elements)
-        ],
-        'gradients': {
-            'main_theme': ['#000000', '#1e293b', '#3b82f6', '#60a5fa'],
-            'card_style': ['#1e293b', '#334155', '#3b82f6', '#60a5fa'],
-            'glass_effect': ['#1e293b', '#3b82f6', '#60a5fa', '#93c5fd'],
-            'accent_flow': ['#3b82f6', '#60a5fa', '#93c5fd', '#0ea5e9']
-        },
-        'metallic_effects': {
-            'shine_overlay': 'linear-gradient(45deg, rgba(59,130,246,0.4) 0%, rgba(96,165,250,0.2) 50%, rgba(59,130,246,0.4) 100%)',
-            'shadow_color': '#000000',
-            'highlight_color': '#60a5fa'
-        }
-    },
-    'dark_bronze': {
-        'primary': '#8B4513',        # Dark saddle brown
-        'secondary': '#654321',      # Dark brown
-        'accent': '#A0522D',         # Sienna
-        'success': '#2F4F2F',        # Dark slate gray green
-        'warning': '#8B0000',        # Dark red
-        'info': '#2F4F4F',          # Dark slate gray
-        'light': '#F5F5DC',         # Beige
-        'dark': '#1C1C1C',          # Very dark gray
-        'colors': ['#8B4513', '#654321', '#A0522D', '#CD853F', '#D2691E', '#8B6914', '#7A5230', '#6B4423', '#5D4037', '#4E342E'],
-        'gradients': {
-            'bronze': ['#4E342E', '#654321', '#8B4513', '#A0522D'],
-            'copper': ['#5D4037', '#8B4513', '#A0522D', '#CD853F'],
-            'brass': ['#654321', '#8B6914', '#B8860B', '#DAA520'],
-            'rust': ['#6B4423', '#8B4513', '#CD853F', '#D2691E']
-        },
-        'metallic_effects': {
-            'shine_overlay': 'linear-gradient(45deg, rgba(205,133,63,0.3) 0%, rgba(139,69,19,0.1) 50%, rgba(205,133,63,0.3) 100%)',
-            'shadow_color': '#2F1B14',
-            'highlight_color': '#CD853F'
-        }
-    },
-    'dark_steel': {
-        'primary': '#36454F',        # Charcoal
-        'secondary': '#2F4F4F',      # Dark slate gray
-        'accent': '#4682B4',         # Steel blue
-        'success': '#2E4057',        # Dark blue gray
-        'warning': '#5D4E75',        # Dark slate blue
-        'info': '#36648B',          # Steel blue dark
-        'light': '#F0F8FF',         # Alice blue
-        'dark': '#1C1C1C',          # Very dark gray
-        'colors': ['#36454F', '#2F4F4F', '#4682B4', '#5F9EA0', '#6A5ACD', '#483D8B', '#36648B', '#2E4057', '#405D6E', '#4A5D6C'],
-        'gradients': {
-            'steel': ['#2F4F4F', '#36454F', '#4682B4', '#5F9EA0'],
-            'gunmetal': ['#2C3539', '#36454F', '#4A5D6C', '#5F9EA0'],
-            'slate': ['#2E4057', '#36648B', '#4682B4', '#6495ED'],
-            'pewter': ['#36454F', '#483D8B', '#5D4E75', '#6A5ACD']
-        },
-        'metallic_effects': {
-            'shine_overlay': 'linear-gradient(45deg, rgba(95,158,160,0.3) 0%, rgba(70,130,180,0.1) 50%, rgba(95,158,160,0.3) 100%)',
-            'shadow_color': '#1C1C1C',
-            'highlight_color': '#87CEEB'
-        }
-    },
-    'dark_emerald': {
-        'primary': '#355E3B',        # Hunter green
-        'secondary': '#2F4F2F',      # Dark slate gray green
-        'accent': '#556B2F',         # Dark olive green
-        'success': '#228B22',        # Forest green
-        'warning': '#8B3A3A',        # Dark red
-        'info': '#2F4F4F',          # Dark slate gray
-        'light': '#F0FFF0',         # Honeydew
-        'dark': '#1C1C1C',          # Very dark gray
-        'colors': ['#355E3B', '#2F4F2F', '#556B2F', '#6B8E23', '#8FBC8F', '#2E8B57', '#3CB371', '#20B2AA', '#008B8B', '#4682B4'],
-        'gradients': {
-            'emerald': ['#2F4F2F', '#355E3B', '#228B22', '#32CD32'],
-            'forest': ['#2E8B57', '#228B22', '#32CD32', '#90EE90'],
-            'jade': ['#355E3B', '#2E8B57', '#3CB371', '#66CDAA'],
-            'teal': ['#2F4F4F', '#008B8B', '#20B2AA', '#48D1CC']
-        },
-        'metallic_effects': {
-            'shine_overlay': 'linear-gradient(45deg, rgba(60,179,113,0.3) 0%, rgba(46,139,87,0.1) 50%, rgba(60,179,113,0.3) 100%)',
-            'shadow_color': '#1B2F1B',
-            'highlight_color': '#90EE90'
-        }
-    },
-    'dark_royal': {
-        'primary': '#191970',        # Midnight blue
-        'secondary': '#483D8B',      # Dark slate blue
-        'accent': '#4B0082',         # Indigo
-        'success': '#2F4F2F',        # Dark slate gray green
-        'warning': '#8B0000',        # Dark red
-        'info': '#2F4F4F',          # Dark slate gray
-        'light': '#F8F8FF',         # Ghost white
-        'dark': '#0C0C0C',          # Nearly black
-        'colors': ['#191970', '#483D8B', '#4B0082', '#6A5ACD', '#7B68EE', '#8470FF', '#9370DB', '#9932CC', '#8B008B', '#800080'],
-        'gradients': {
-            'royal': ['#0C0C0C', '#191970', '#483D8B', '#6A5ACD'],
-            'purple': ['#2E2B5F', '#4B0082', '#8B008B', '#9370DB'],
-            'indigo': ['#191970', '#4B0082', '#6A5ACD', '#7B68EE'],
-            'amethyst': ['#483D8B', '#8B008B', '#9932CC', '#BA55D3']
-        },
-        'metallic_effects': {
-            'shine_overlay': 'linear-gradient(45deg, rgba(123,104,238,0.3) 0%, rgba(75,0,130,0.1) 50%, rgba(123,104,238,0.3) 100%)',
-            'shadow_color': '#0C0C0C',
-            'highlight_color': '#9370DB'
-        }
-    }
-}
-
-# Current palette selection - Website perfect match theme for dark sophistication
-CURRENT_PALETTE = 'website_perfect_match'
-
-def get_gradient_colors(palette_name, num_colors):
-    """Generate stunning metallic gradient colors with shine effects"""
-    if palette_name not in COLOR_PALETTES:
-        palette_name = 'dark_bronze'
-    
-    palette = COLOR_PALETTES[palette_name]
-    
-    # Use gradient colors for premium metallic appeal
-    if num_colors <= 3:
-        # Use specific metallic gradients for small numbers
-        gradient_keys = list(palette['gradients'].keys())
-        selected_gradient = palette['gradients'][gradient_keys[0]]
-        return selected_gradient[:num_colors]
-    elif num_colors <= len(palette['colors']):
-        return palette['colors'][:num_colors]
-    else:
-        # Create smooth metallic interpolation for larger numbers
-        import matplotlib.colors as mcolors
-        
-        # Use multiple metallic gradients for variety
-        all_gradient_colors = []
-        for gradient in palette['gradients'].values():
-            all_gradient_colors.extend(gradient)
-        
-        # Create metallic colormap with shine effect
-        cmap = mcolors.LinearSegmentedColormap.from_list("metallic_shine", all_gradient_colors)
-        return [cmap(i / (num_colors - 1)) for i in range(num_colors)]
-
-def create_metallic_colormap(palette_name, gradient_name):
-    """Create sophisticated metallic colormaps with shine effects"""
-    import matplotlib.colors as mcolors
-    import numpy as np
-    
-    if palette_name not in COLOR_PALETTES:
-        palette_name = 'dark_bronze'
-    
-    palette = COLOR_PALETTES[palette_name]
-    
-    if gradient_name in palette['gradients']:
-        colors = palette['gradients'][gradient_name]
-    else:
-        colors = list(palette['gradients'].values())[0]
-    
-    # Add shine effect by interpolating with white highlights
-    enhanced_colors = []
-    for i, color in enumerate(colors):
-        enhanced_colors.append(color)
-        if i < len(colors) - 1:
-            # Add shine highlight between colors
-            enhanced_colors.append(add_metallic_shine(color))
-    
-    return mcolors.LinearSegmentedColormap.from_list(f"metallic_{gradient_name}", enhanced_colors)
-
-def add_metallic_shine(base_color):
-    """Add metallic shine effect to a base color"""
-    import matplotlib.colors as mcolors
-    
-    # Convert to RGB if needed
-    if isinstance(base_color, str):
-        rgb = mcolors.hex2color(base_color)
-    else:
-        rgb = base_color
-    
-    # Add shine by lightening and adding white highlights
-    shine_factor = 0.3
-    shiny_rgb = tuple(min(1.0, c + shine_factor) for c in rgb)
-    
-    return shiny_rgb
-
-def get_metallic_bar_colors(palette_name, num_bars):
-    """Generate metallic bar colors with individual shine effects"""
-    import matplotlib.colors as mcolors
-    import numpy as np
-    
-    base_colors = get_gradient_colors(palette_name, num_bars)
-    metallic_colors = []
-    
-    for i, color in enumerate(base_colors):
-        # Create gradient effect for each bar
-        if isinstance(color, str):
-            rgb = mcolors.hex2color(color)
-        else:
-            rgb = color[:3] if len(color) > 3 else color
-        
-        # Create metallic gradient: dark -> bright -> highlight
-        dark_rgb = tuple(max(0.0, c * 0.7) for c in rgb)
-        bright_rgb = rgb
-        highlight_rgb = tuple(min(1.0, c + 0.4) for c in rgb)
-        
-        # Create individual colormap for this bar
-        bar_cmap = mcolors.LinearSegmentedColormap.from_list(
-            f"metallic_bar_{i}", 
-            [dark_rgb, bright_rgb, highlight_rgb]
-        )
-        metallic_colors.append(bar_cmap(0.6))  # Use middle-bright section
-    
-    return metallic_colors
-
-def get_beautiful_background():
-    """Get beautiful background color for charts - keeping white as requested"""
-    return COLOR_PALETTES[CURRENT_PALETTE]['light']  # This returns white (#ffffff)
-
-def get_text_color():
-    """Get professional text color - using dark theme"""
-    return COLOR_PALETTES[CURRENT_PALETTE]['dark']  # This returns black (#000000)
-
-def set_color_theme(theme_name):
-    """Switch between stunning metallic themes with shine effects"""
-    global CURRENT_PALETTE
-    if theme_name in COLOR_PALETTES:
-        CURRENT_PALETTE = theme_name
-        theme_display = theme_name.replace('_', ' ').title()
-        
-        # Add special effects description
-        effects = {
-            'website_perfect_match': 'Dark slate with sophisticated blue accents and professional appeal',
-            'dark_bronze': 'Rich dark bronze with sophisticated copper tones',
-            'dark_steel': 'Deep charcoal steel with gunmetal elegance', 
-            'dark_emerald': 'Deep emerald forest with hunter green sophistication',
-            'dark_royal': 'Midnight blue royal with deep purple and indigo elegance'
-        }
-        
-        effect_desc = effects.get(theme_name, 'Beautiful professional styling')
-        print(f"Switched to {theme_display} theme! {effect_desc}")
-        return True
-    else:
-        available = ', '.join(COLOR_PALETTES.keys())
-        print(f"Theme '{theme_name}' not found. Available: {available}")
-        return False
-
-def get_theme_info():
-    """Get information about current theme and available themes"""
-    current = COLOR_PALETTES[CURRENT_PALETTE]
-    return {
-        'current_theme': CURRENT_PALETTE,
-        'primary_color': current['primary'],
-        'available_themes': list(COLOR_PALETTES.keys()),
-        'description': f"Beautiful {CURRENT_PALETTE} theme with professional gradient colors"
-    }
-
-def create_custom_colormap(palette_name):
-    """Create a matplotlib colormap from a palette"""
-    if palette_name not in COLOR_PALETTES:
-        palette_name = 'corporate'
-    
-    colors = COLOR_PALETTES[palette_name]['colors']
-    return LinearSegmentedColormap.from_list(f"{palette_name}_cmap", colors)
 
 class TripAnalyticsTools:
     def __init__(self, csv_file_path):
@@ -868,418 +576,452 @@ class TripAnalyticsTools:
         """Get comprehensive weekly trip summary (backward compatibility)"""
         return self.get_summary()
     
+
     def create_summary_plot(self, start_date=None, end_date=None, period_type='weekly'):
-        """Create enhanced summary visualization with dynamic date ranges and chart types"""
-        plt.style.use('default')
+        """
+        Main chart on top, pie bottom-left (labels outside), KPI board bottom-right.
+        Colors/gradients/background preserved.
+        """
+        # Updated Colors
+        COLORS = {
+            'completed': '#3b82f6',  # Blue for Completed
+            'cancelled': '#60a5fa',  # Light Blue for Cancelled
+        }
         
-        # Filter data by date range
-        filtered_df = self.filter_data_by_date_range(start_date, end_date)
-        
-        if len(filtered_df) == 0:
+        GRADIENT_COLORS = {
+            'completed': 'rgba(16, 185, 129, 0.25)',  # Updated with the new primary color
+            'cancelled': 'rgba(245, 158, 11, 0.25)',
+        }
+
+        # --- Data prep ---
+        df = self.filter_data_by_date_range(start_date, end_date)
+        if len(df) == 0:
             print("No data found for the specified date range")
             return None
-        
-        # Get appropriate grouping frequency and labels
-        freq, x_labels = self.get_grouping_freq_and_labels(filtered_df, period_type)
-        
-        # Group data by the appropriate frequency
+
+        freq, _ = self.get_grouping_freq_and_labels(df, period_type)
         if freq == 'D':
-            # Group by day
-            daily_stats = filtered_df.groupby(filtered_df['Date'].dt.date).agg({
-                'Status': ['count', lambda x: (x == 'Completed').sum(), lambda x: (x == 'Cancelled').sum()]
-            }).round(2)
+            grouped = df.groupby(df['Date'].dt.date)
         elif freq == 'W-MON':
-            # Group by week
-            daily_stats = filtered_df.groupby(pd.Grouper(key='Date', freq='W-MON')).agg({
-                'Status': ['count', lambda x: (x == 'Completed').sum(), lambda x: (x == 'Cancelled').sum()]
-            }).round(2)
+            grouped = df.groupby(pd.Grouper(key='Date', freq='W-MON'))
         elif freq == 'MS':
-            # Group by month
-            daily_stats = filtered_df.groupby(pd.Grouper(key='Date', freq='MS')).agg({
-                'Status': ['count', lambda x: (x == 'Completed').sum(), lambda x: (x == 'Cancelled').sum()]
-            }).round(2)
+            grouped = df.groupby(pd.Grouper(key='Date', freq='MS'))
         else:
-            # Group by year
-            daily_stats = filtered_df.groupby(pd.Grouper(key='Date', freq='YS')).agg({
-                'Status': ['count', lambda x: (x == 'Completed').sum(), lambda x: (x == 'Cancelled').sum()]
-            }).round(2)
-        
-        # Flatten column names
+            grouped = df.groupby(pd.Grouper(key='Date', freq='YS'))
+
+        daily_stats = grouped.agg({
+            'Status': ['count',
+                    lambda x: (x == 'Completed').sum(),
+                    lambda x: (x == 'Cancelled').sum()]
+        }).round(2)
         daily_stats.columns = ['Total', 'Completed', 'Cancelled']
-        
-        # Remove empty periods
         daily_stats = daily_stats[daily_stats['Total'] > 0]
-        
         if len(daily_stats) == 0:
             print("No data found after grouping")
             return None
-        
-        # Create figure with beautiful styling
-        fig = plt.figure(num=get_next_figure_number(), figsize=(16, 10))
-        fig.patch.set_facecolor(get_beautiful_background())
-        
-        # Determine if we should use line chart or bar chart
-        use_line_chart = self.should_use_line_chart(filtered_df, period_type)
-        
-        # Create X-axis labels
-        x_pos = range(len(daily_stats))
+
+        # Labels + title
         if freq == 'D':
-            x_labels = [date.strftime('%a %m/%d') for date in daily_stats.index]
+            x_labels = [pd.Timestamp(i).strftime('%a %m/%d') for i in daily_stats.index]
+            xlabel, title = 'Date', 'Daily Trip Performance'
         elif freq == 'W-MON':
-            x_labels = [f"Week {date.strftime('%m/%d')}" for date in daily_stats.index]
+            x_labels = [f"Week {pd.Timestamp(i).strftime('%m/%d')}" for i in daily_stats.index]
+            xlabel, title = 'Week', 'Weekly Trip Performance'
         elif freq == 'MS':
-            x_labels = [date.strftime('%b %Y') for date in daily_stats.index]
+            x_labels = [pd.Timestamp(i).strftime('%b %Y') for i in daily_stats.index]
+            xlabel, title = 'Month', 'Monthly Trip Performance'
         else:
-            x_labels = [date.strftime('%Y') for date in daily_stats.index]
-        
-        # Main chart showing completed vs cancelled
-        ax1 = plt.subplot(2, 2, (1, 2))
-        
-        # Get stunning metallic gradient colors with shine effects
-        metallic_colors = get_metallic_bar_colors(CURRENT_PALETTE, len(daily_stats))
-        
-        # Get primary metallic colors for completed/cancelled
-        palette = COLOR_PALETTES[CURRENT_PALETTE]
-        completed_color = palette['success'] 
-        cancelled_color = palette['warning']
-        
-        # Add metallic shine to the colors
-        completed_shiny = add_metallic_shine(completed_color)
-        cancelled_shiny = add_metallic_shine(cancelled_color)
-        
+            x_labels = [pd.Timestamp(i).strftime('%Y') for i in daily_stats.index]
+            xlabel, title = 'Year', 'Annual Trip Performance'
+
+        use_line_chart = self.should_use_line_chart(df, period_type)
+
+        # --- Layout canvas ---
+        fig = make_subplots(
+            rows=2, cols=2,
+            specs=[[{"colspan": 2, "type": "xy"}, None],
+                [{"type": "domain"}, {"type": "xy"}]],
+            row_heights=[0.60, 0.40],
+            column_widths=[0.44, 0.56],
+            vertical_spacing=0.08,
+            horizontal_spacing=0.08,
+            subplot_titles=["", "Trip Completion Breakdown", "Performance Summary"]
+        )
+
+        # --- Main chart ---
+        completed_text = [str(int(v)) if v > 0 else '' for v in daily_stats['Completed']]
+        cancelled_text = [str(int(v)) if v > 0 else '' for v in daily_stats['Cancelled']]
+
         if use_line_chart:
-            # Use line chart for larger datasets
-            line1 = ax1.plot(x_pos, daily_stats['Completed'], 
-                           color=completed_shiny, marker='o', linewidth=3, markersize=8, 
-                           label='Completed', markerfacecolor=COLOR_PALETTES[CURRENT_PALETTE]['light'], 
-                           markeredgecolor=completed_shiny, markeredgewidth=2)
-            line2 = ax1.plot(x_pos, daily_stats['Cancelled'], 
-                           color=cancelled_shiny, marker='s', linewidth=3, markersize=8,
-                           label='Cancelled', markerfacecolor=COLOR_PALETTES[CURRENT_PALETTE]['light'],
-                           markeredgecolor=cancelled_shiny, markeredgewidth=2)
-            
-            # Add shadows to lines
-            for line in line1 + line2:
-                        line.set_path_effects([path_effects.Normal()])
+            fig.add_trace(go.Scatter(
+                x=x_labels, y=daily_stats['Completed'],
+                mode='lines+markers+text', name='Completed',
+                text=completed_text, textposition='top center',
+                textfont=dict(color='#f9fafb', size=12, family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+                line=dict(color=COLORS['completed'], width=4),
+                marker=dict(size=9, color=COLORS['completed'], line=dict(color='#ffffff', width=2)),
+                hovertemplate='<b>Completed:</b> %{y} trips<extra></extra>',
+                cliponaxis=False
+            ), row=1, col=1)
+
+            fig.add_trace(go.Scatter(
+                x=x_labels, y=daily_stats['Cancelled'],
+                mode='lines+markers+text', name='Cancelled',
+                text=cancelled_text, textposition='top center',
+                textfont=dict(color='#f9fafb', size=12, family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+                line=dict(color=COLORS['cancelled'], width=4),
+                marker=dict(size=9, color=COLORS['cancelled'], line=dict(color='#ffffff', width=2), symbol='square'),
+                hovertemplate='<b>Cancelled:</b> %{y} trips<extra></extra>',
+                cliponaxis=False
+            ), row=1, col=1)
         else:
-            # Use stacked bar chart for smaller datasets
-            bars_completed = ax1.bar(x_pos, daily_stats['Completed'], 
-                                   color=metallic_colors, label='Completed', 
-                                   edgecolor=COLOR_PALETTES[CURRENT_PALETTE]['secondary'], linewidth=4, alpha=0.95)
-            bars_cancelled = ax1.bar(x_pos, daily_stats['Cancelled'], 
-                                   bottom=daily_stats['Completed'],
-                                   color=cancelled_shiny, label='Cancelled',
-                                   edgecolor=COLOR_PALETTES[CURRENT_PALETTE]['secondary'], linewidth=4, alpha=0.95)
-            
-            # Add metallic shine effects to bars
-            # Simplified for compatibility
-        
-        # Set X-axis labels and styling
-        ax1.set_xticks(x_pos)
-        ax1.set_xticklabels(x_labels, rotation=45 if len(x_labels) > 7 else 0, ha='right' if len(x_labels) > 7 else 'center')
-        
-        # Add value labels (different for line vs bar charts)
-        max_height = daily_stats['Total'].max()
-        
-        if not use_line_chart:
-            # Labels for completed trips (bar chart only)
-            for i, (completed_val, cancelled_val, total_val) in enumerate(zip(daily_stats['Completed'], daily_stats['Cancelled'], daily_stats['Total'])):
-                if completed_val > 0:  # Only show label if there are completed trips
-                    ax1.text(i, completed_val/2, f'{int(completed_val)}',
-                            ha='center', va='center', fontweight='bold', fontsize=10, color=COLOR_PALETTES[CURRENT_PALETTE]['dark'])
-                
-                if cancelled_val > 0:  # Only show label if there are cancelled trips
-                    y_pos = completed_val + cancelled_val/2
-                    ax1.text(i, y_pos, f'{int(cancelled_val)}',
-                            ha='center', va='center', fontweight='bold', fontsize=10, color=COLOR_PALETTES[CURRENT_PALETTE]['dark'])
-                
-                # Total labels on top
-                ax1.text(i, total_val + max_height * 0.02, f'{int(total_val)}',
-                        ha='center', va='bottom', fontweight='bold', fontsize=11)
-        else:
-            # Value labels for line chart
-            for i, (completed_val, cancelled_val) in enumerate(zip(daily_stats['Completed'], daily_stats['Cancelled'])):
-                if completed_val > 0:
-                    ax1.text(i, completed_val + max_height * 0.02, f'{int(completed_val)}',
-                            ha='center', va='bottom', fontweight='bold', fontsize=9, 
-                            )
-                if cancelled_val > 0:
-                    ax1.text(i, cancelled_val + max_height * 0.02, f'{int(cancelled_val)}',
-                            ha='center', va='bottom', fontweight='bold', fontsize=9,
-                            )
-        
-        ax1.set_ylim(0, max_height * 1.15)
-        
-        # Dynamic title and axis labels based on period type
-        if period_type == 'daily' or freq == 'D':
-            xlabel = 'Date'
-            title = 'Daily Trip Distribution: Completed vs Cancelled'
-        elif period_type == 'weekly' or freq == 'W-MON':
-            xlabel = 'Week'
-            title = 'Weekly Trip Distribution: Completed vs Cancelled'
-        elif period_type == 'monthly' or freq == 'MS':
-            xlabel = 'Month'
-            title = 'Monthly Trip Distribution: Completed vs Cancelled'
-        else:
-            xlabel = 'Year'
-            title = 'Yearly Trip Distribution: Completed vs Cancelled'
-        
-        ax1.set_xlabel(xlabel, fontsize=15, fontweight='bold', color=get_text_color())
-        ax1.set_ylabel('Number of Trips', fontsize=15, fontweight='bold', color=get_text_color())
-        ax1.set_title(title, fontsize=17, fontweight='bold', pad=25)
-        
-        # Beautiful legend with enhanced styling
-        legend = ax1.legend(loc='upper right', frameon=True, fancybox=True, shadow=True, 
-                           fontsize=12, title='Trip Status')
-        legend.get_frame().set_facecolor(COLOR_PALETTES[CURRENT_PALETTE]['light'])
-        legend.get_frame().set_alpha(0.95)
-        legend.get_frame().set_edgecolor(metallic_colors[0])
-        legend.get_frame().set_linewidth(2)
-        
-        ax1.grid(axis='y', alpha=0.3, linestyle=':', linewidth=1)
-        ax1.set_facecolor(get_beautiful_background())
-        
-        # Completion rate pie chart with gradient colors
-        ax2 = plt.subplot(2, 2, 3)
-        completed = daily_stats['Completed'].sum()
-        cancelled = daily_stats['Cancelled'].sum()
-        
-        sizes = [completed, cancelled]
-        labels = [f'Completed\n({completed} trips)', f'Cancelled\n({cancelled} trips)']
-        
-        # Get stunning metallic colors for pie chart
-        palette = COLOR_PALETTES[CURRENT_PALETTE]
-        pie_colors = [add_metallic_shine(palette['success']), add_metallic_shine(palette['warning'])]
-        explode = (0.15, 0.15)
-        
-        wedges, texts, autotexts = ax2.pie(sizes, labels=labels, colors=pie_colors, autopct='%1.1f%%',
-                                          explode=explode, shadow=True, startangle=90,
-                                          textprops={'fontweight': 'bold', 'fontsize': 12, 'color': get_text_color()},
-                                          wedgeprops={'edgecolor': COLOR_PALETTES[CURRENT_PALETTE]['secondary'], 'linewidth': 5})
-        
-        # Add stunning metallic shine effects to pie chart
-        # Simplified for compatibility
-        
-        # Enhanced styling for pie chart
-        for autotext in autotexts:
-            autotext.set_color(COLOR_PALETTES[CURRENT_PALETTE]['dark'])
-            autotext.set_fontweight('bold')
-            autotext.set_fontsize(12)
-        
-        ax2.set_title('Trip Completion Status', fontsize=15, fontweight='bold', pad=20,
-                     )
-        
-        # Summary with enhanced styling
-        ax3 = plt.subplot(2, 2, 4)
-        ax3.axis('off')
-        
-        summary = self.get_summary(filtered_df)
-        
-        # Create date range string for display
-        if start_date and end_date:
-            date_str = f"{start_date} to {end_date}"
-        else:
-            date_str = "All Data"
-        
-        # Enhanced dynamic summary with insights
-        if summary['total_days'] > 0:
-            period_insight = f"({summary['total_days']} days)"
-            daily_insight = f"Daily Avg: {summary['avg_daily_trips']:.1f} trips"
-        else:
-            period_insight = ""
-            daily_insight = ""
-        
-        # Performance rating
-        if summary['performance_score'] >= 80:
-            performance_emoji = ""
-            performance_text = "Excellent"
-        elif summary['performance_score'] >= 60:
-            performance_emoji = ""
-            performance_text = "Good"
-        elif summary['performance_score'] >= 40:
-            performance_emoji = ""
-            performance_text = "Fair"
-        else:
-            performance_emoji = ""
-            performance_text = "Needs Improvement"
-        
-        stats_text = f"""SUMMARY ({date_str}) {period_insight}
-        
-Total Trips: {summary['total_trips']}
-Completed: {summary['completed_trips']} ({summary['completion_rate']:.1f}%)
-Cancelled: {summary['cancelled_trips']}
-Trip Time: {summary['avg_trip_time']:.1f} min (Range: {summary['min_trip_time']:.1f}-{summary['max_trip_time']:.1f})
-On-Time Rate: {summary['on_time_rate']:.1f}%
-{daily_insight}
-Performance: {performance_text} ({summary['performance_score']:.1f}/100)"""
-        
-        # Enhanced summary box with gradient background
-        gradient_bg = get_gradient_colors(CURRENT_PALETTE, 3)[1]
-        ax3.text(0.05, 0.95, stats_text, transform=ax3.transAxes, fontsize=13,
-                verticalalignment='top', fontweight='bold',
-                color=COLOR_PALETTES[CURRENT_PALETTE]['dark']
-                )
-        
-        plt.tight_layout(rect=[0, 0.02, 1, 0.96])
-        
-        # Save chart and auto-open in system viewer
-        chart_type = "line_summary" if use_line_chart else "bar_summary"
-        chart_filename = save_chart(fig, f"{period_type}_{chart_type}")
-        return chart_filename
-    
-    def create_weekly_plot(self):
-        """Create enhanced weekly summary visualization (backward compatibility)"""
-        return self.create_summary_plot(period_type='weekly')
-    
+            fig.add_trace(go.Bar(
+                x=x_labels, y=daily_stats['Completed'], name='Completed',
+                marker=dict(color=COLORS['completed'], opacity=0.95, line=dict(color='#ffffff', width=1.2)),
+                text=completed_text, textposition='inside',
+                textfont=dict(color='#ffffff', size=12, family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+                hovertemplate='<b>Completed:</b> %{y} trips<extra></extra>'
+            ), row=1, col=1)
+            fig.add_trace(go.Bar(
+                x=x_labels, y=daily_stats['Cancelled'], name='Cancelled',
+                marker=dict(color=COLORS['cancelled'], opacity=0.95, line=dict(color='#ffffff', width=1.2)),
+                text=cancelled_text, textposition='inside',
+                textfont=dict(color='#ffffff', size=12, family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+                hovertemplate='<b>Cancelled:</b> %{y} trips<extra></extra>'
+            ), row=1, col=1)
+            fig.update_layout(barmode='stack')
+
+        # --- Pie (labels outside) ---
+        completed_sum = float(daily_stats['Completed'].sum())
+        cancelled_sum = float(daily_stats['Cancelled'].sum())
+
+        fig.add_trace(go.Pie(
+            labels=[f"Completed ({int(completed_sum)})", f"Cancelled ({int(cancelled_sum)})"],
+            values=[completed_sum, cancelled_sum],
+            hole=0.52,
+            pull=[0.03, 0.03],
+            sort=False, direction='clockwise',
+            marker=dict(colors=[COLORS['completed'], COLORS['cancelled']],
+                        line=dict(color='#ffffff', width=2.5)),
+            textinfo='label+percent',
+            textposition='outside',                 # <-- outside labels
+            textfont=dict(color='#f9fafb', size=12, family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            showlegend=False,
+            hovertemplate='<b>%{label}</b><br>%{value} trips (%{percent})<extra></extra>'
+        ), row=2, col=1)
+
+        # --- KPI Board (normalized 0..100 coords) ---
+        fig.update_xaxes(visible=False, range=[0, 100], row=2, col=2)
+        fig.update_yaxes(visible=False, range=[0, 100], row=2, col=2)
+
+        # Transparent card background for Performance Summary
+        fig.add_shape(
+            type="rect", x0=2, y0=2, x1=98, y1=98,
+            xref="x2", yref="y2",
+            line=dict(color='rgba(0, 0, 0, 0)', width=1.8),
+            fillcolor='rgba(0, 0, 0, 0)',  # Transparent background
+            layer='below', row=2, col=2
+        )
+
+        summary = self.get_summary(df)
+        date_str = f"{start_date} → {end_date}" if start_date and end_date else "All Data"
+
+        total_trips      = summary.get('total_trips', 0)
+        completed_trips  = summary.get('completed_trips', 0)
+        cancelled_trips  = summary.get('cancelled_trips', 0)
+        completion_rate  = float(summary.get('completion_rate', 0.0))
+        on_time_rate     = float(summary.get('on_time_rate', 0.0))
+        avg_trip_time    = float(summary.get('avg_trip_time', 0.0))
+        min_trip_time    = float(summary.get('min_trip_time', 0.0))
+        max_trip_time    = float(summary.get('max_trip_time', 0.0))
+        total_days       = int(summary.get('total_days', 0))
+        avg_daily_trips  = float(summary.get('avg_daily_trips', 0.0))
+        perf_score       = float(summary.get('performance_score', 0.0))
+
+        perf_text = ("Excellent" if perf_score >= 80 else
+                    "Good"      if perf_score >= 60 else
+                    "Fair"      if perf_score >= 40 else
+                    "Needs Improvement")
+
+        # Header (increased font size)
+        fig.add_annotation(
+            x=8, y=92, xref="x2", yref="y2",
+            xanchor='left', yanchor='top',
+            text=f"<b style='font-size:18px;color:#f9fafb;'>PERFORMANCE SUMMARY</b>"
+                f"<br><span style='color:#e2e8f0;font-size:14px;'>{date_str}"
+                f"{' (' + str(total_days) + ' days)' if total_days else ''}</span>",
+            showarrow=False, align='left',
+            font=dict(color='#f1f5f9', size=14, family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            row=2, col=2
+        )
+
+        # Left column stats (updated colors for better readability)
+        # Left column stats (updated colors for better readability)
+        # Left column stats (brighter and distinct colors)
+        stats_left = (
+            f"<b style='color:#f1f5f9;'>Trip Stats</b><br>"
+            f"• Total: <b style='color:#f9fafb;'>{total_trips}</b><br>"
+            f"• Completed: <b style='color:#10b981;'>{completed_trips}</b> ({completion_rate:.1f}%)<br>"  # Bright green for Completed
+            f"• Cancelled: <b style='color:#ef4444;'>{cancelled_trips}</b><br>"  # Bright red for Cancelled
+            f"• Daily Avg: <b style='color:#f59e0b;'>{avg_daily_trips:.1f}</b>"  # Bright yellow for Daily Avg
+        )
+        fig.add_annotation(
+            x=8, y=78, xref="x2", yref="y2",
+            xanchor='left', yanchor='top',
+            text=stats_left, showarrow=False, align='left',
+            font=dict(color='#f1f5f9', size=14, family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            row=2, col=2
+        )
+
+        # Right column stats (brighter and distinct colors)
+        stats_right = (
+            f"<b style='color:#f1f5f9;'>Timing</b><br>"
+            f"• Avg Trip: <b style='color:#f97316;'>{avg_trip_time:.1f} min</b><br>"  # Bright orange for Avg Trip Time
+            f"• Range: {min_trip_time:.1f}–{max_trip_time:.1f} min<br>"
+            f"• On-Time: <b style='color:#22c55e;'>{on_time_rate:.1f}%</b><br>"  # Bright green for On-Time Rate
+            f"<b style='color:#f1f5f9;'>Score</b>: "
+            f"<span style='color:{COLORS['completed'] if perf_score >= 70 else '#ef4444'};font-weight:bold;'>"
+            f"{perf_text} ({perf_score:.1f}/100)</span>"  # Bright red for low scores, green for high scores
+        )
+        fig.add_annotation(
+            x=54, y=78, xref="x2", yref="y2",
+            xanchor='left', yanchor='top',
+            text=stats_right, showarrow=False, align='left',
+            font=dict(color='#f1f5f9', size=14, family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            row=2, col=2
+        )
+
+
+
+        # --- Global layout (force no black text) ---
+        # --- Layout canvas ---
+        fig.update_layout(
+            title=dict(
+                text=title,
+                font=dict(size=22, color='#f9fafb',
+                        family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+                x=0.5, xanchor='center', y=0.98, yanchor='top',
+                pad=dict(t=12, b=20)
+            ),
+            legend=dict(
+                orientation='h', yanchor='bottom', y=1.03,
+                xanchor='center', x=0.5,
+                bgcolor='rgba(0,0,0,0)',
+                font=dict(size=12, color='#f9fafb',
+                        family="Inter, -apple-system, BlinkMacSystemFont, sans-serif")
+            ),
+            hovermode='x unified',
+            hoverlabel=dict(
+                bgcolor='rgba(15,23,42,0.95)',
+                font_size=12, font_color='#f9fafb',
+                font_family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+            ),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(255,255,255,0.05)',  # Transparent plot background
+            width=1500, height=950,
+            margin=dict(l=90, r=80, t=100, b=80),   # Increased bottom margin for better spacing
+            font=dict(color='#f9fafb',  # Global default font color (no black)
+                    family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            uniformtext_minsize=10
+        )
+
+        # Recolor subplot title annotations (created by make_subplots)
+        if hasattr(fig.layout, "annotations"):
+            for ann in fig.layout.annotations:
+                if ann.text in ("Trip Completion Breakdown", "Performance Summary"):
+                    ann.font = dict(color='#e2e8f0', size=16,
+                                    family="Inter, -apple-system, BlinkMacSystemFont, sans-serif")
+
+        # Axes styling (added padding)
+        fig.update_xaxes(
+            title_text=xlabel,
+            title_font=dict(size=16, color='#f9fafb',
+                            family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            title_standoff=18,
+            tickfont=dict(size=12, color='#cbd5e1',
+                        family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            tickangle=45 if len(x_labels) > 8 else 0,
+            gridcolor='rgba(255,255,255,0.05)',
+            linecolor='rgba(255,255,255,0.4)',
+            categoryorder='array', categoryarray=x_labels,
+            automargin=True,
+            range=[-0.5, len(x_labels) - 0.5],  # Adjusted the range of x-axis to avoid label overlap with the plot border
+            row=1, col=1
+        )
+
+        fig.update_yaxes(
+            title_text='Number of Trips',
+            title_font=dict(size=16, color='#f9fafb',
+                            family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            title_standoff=22,
+            tickfont=dict(size=12, color='#cbd5e1',
+                        family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            gridcolor='rgba(255,255,255,0.05)',
+            linecolor='rgba(255,255,255,0.4)',
+            mirror=True, showline=True, ticks='outside', ticklen=7, tickwidth=1.4,
+            rangemode='tozero', automargin=True,
+            zeroline=True, zerolinecolor='rgba(255,255,255,0.25)', zerolinewidth=1.2,
+            range=[0, max(1.0, daily_stats[['Completed', 'Cancelled']].sum().max() * 0.5)],  # Increased to 1.4 for more headroom
+            row=1, col=1
+        )
+
+        # Frame + subtle main-panel tint
+        fig.add_shape(
+            type="rect",
+            x0=0.008, y0=0.008, x1=0.992, y1=0.992,
+            xref="paper", yref="paper",
+            line=dict(color='rgba(0,0,0,0)', width=2.2),
+            fillcolor='rgba(0,0,0,0)', layer='below'
+        )
+        fig.add_shape(
+            type="rect", x0=0, y0=0, x1=1, y1=1,
+            xref="x domain", yref="y domain",
+            fillcolor='rgba(0,0,0,0)', line=dict(width=0),
+            layer='below', row=1, col=1
+        )
+
+
+        chart_name = "line_summary" if use_line_chart else "bar_summary"
+        return save_chart(fig, f"{period_type}_{chart_name}")
+
+
+
+
+
     def create_trip_time_plot(self, start_date=None, end_date=None, period_type='weekly'):
-        """Create enhanced trip time analysis with performance zones and dynamic date ranges"""
-        # Filter data by date range
+        """
+        Average trip time analysis with clean transparent background and consistent styling.
+        """
+        # Filter the data
         filtered_df = self.filter_data_by_date_range(start_date, end_date)
         completed_df = filtered_df[filtered_df['Status'] == 'Completed']
-        
         if len(completed_df) == 0:
             print("No completed trips to analyze for the specified date range")
             return None
-        
-        # Get appropriate grouping frequency
-        freq, x_labels = self.get_grouping_freq_and_labels(completed_df, period_type)
-        
-        # Group data by the appropriate frequency
+
+        # Grouping the data based on period type
+        freq, _ = self.get_grouping_freq_and_labels(completed_df, period_type)
         if freq == 'D':
             time_stats = completed_df.groupby(completed_df['Date'].dt.date)['Trip_Time'].agg(['mean', 'count']).round(2)
+            xlabel, title = 'Date', 'Daily Average Trip Time Analysis'
         elif freq == 'W-MON':
             time_stats = completed_df.groupby(pd.Grouper(key='Date', freq='W-MON'))['Trip_Time'].agg(['mean', 'count']).round(2)
+            xlabel, title = 'Week', 'Weekly Average Trip Time Analysis'
         elif freq == 'MS':
             time_stats = completed_df.groupby(pd.Grouper(key='Date', freq='MS'))['Trip_Time'].agg(['mean', 'count']).round(2)
+            xlabel, title = 'Month', 'Monthly Average Trip Time Analysis'
         else:
             time_stats = completed_df.groupby(pd.Grouper(key='Date', freq='YS'))['Trip_Time'].agg(['mean', 'count']).round(2)
-        
+            xlabel, title = 'Year', 'Yearly Average Trip Time Analysis'
+
         # Remove empty periods
         time_stats = time_stats[time_stats['count'] > 0]
-        
         if len(time_stats) == 0:
             print("No data found after grouping")
             return None
-        
-        # Create figure with beautiful styling
-        fig = plt.figure(num=get_next_figure_number(), figsize=(15, 9))
-        fig.patch.set_facecolor(get_beautiful_background())
-        ax = fig.add_subplot(111)
-        
-        # Determine chart type
-        use_line_chart = self.should_use_line_chart(completed_df, period_type)
-        
-        # Create X-axis labels
-        x_pos = range(len(time_stats))
+
+        # Labels for the x-axis
         if freq == 'D':
-            x_labels = [date.strftime('%a %m/%d') for date in time_stats.index]
+            x_labels = [pd.Timestamp(i).strftime('%a %m/%d') for i in time_stats.index]
         elif freq == 'W-MON':
-            x_labels = [f"Week {date.strftime('%m/%d')}" for date in time_stats.index]
+            x_labels = [f"Week {pd.Timestamp(i).strftime('%m/%d')}" for i in time_stats.index]
         elif freq == 'MS':
-            x_labels = [date.strftime('%b %Y') for date in time_stats.index]
+            x_labels = [pd.Timestamp(i).strftime('%b %Y') for i in time_stats.index]
         else:
-            x_labels = [date.strftime('%Y') for date in time_stats.index]
-        
-        # Get stunning metallic colors with shine effects
-        metallic_colors = get_metallic_bar_colors(CURRENT_PALETTE, len(time_stats))
-        
+            x_labels = [pd.Timestamp(i).strftime('%Y') for i in time_stats.index]
+
+        use_line_chart = self.should_use_line_chart(completed_df, period_type)
+
+        # Color Scheme - consistent with on-time pickup plot
+        success_color = '#3b82f6'  # Blue (Primary Color)
+        line_color = '#60a5fa'  # Light Blue for secondary lines
+        max_time = float(time_stats['mean'].max())
+
+        # Layout canvas
+        fig = make_subplots(
+            rows=1, cols=1,
+            specs=[[{"type": "xy"}]],
+            subplot_titles=[title]
+        )
+
+        # Plot line chart or bar chart based on `use_line_chart`
         if use_line_chart:
-            # Use line/scatter chart for larger datasets
-            line = ax.plot(x_pos, time_stats['mean'], 
-                          color=COLOR_PALETTES[CURRENT_PALETTE]['primary'], 
-                          marker='o', linewidth=3, markersize=8, 
-                          markerfacecolor=COLOR_PALETTES[CURRENT_PALETTE]['light'], 
-                          markeredgecolor=COLOR_PALETTES[CURRENT_PALETTE]['primary'], 
-                          markeredgewidth=2, alpha=0.9, zorder=3)
-            
-            # Add shadows to lines
-            # Simplified for compatibility
-            
-            # Add value labels for line chart
-            max_time = time_stats['mean'].max()
-            for i, (value, count) in enumerate(zip(time_stats['mean'], time_stats['count'])):
-                ax.text(i, value + max_time * 0.03, f'{value:.1f} min\n({int(count)} trips)',
-                       ha='center', va='bottom', fontweight='bold', fontsize=10,
-                       color=COLOR_PALETTES[CURRENT_PALETTE]['primary'])
+            fig.add_trace(go.Scatter(
+                x=x_labels, y=time_stats['mean'],
+                mode='lines+markers+text',
+                text=[f"{v:.1f} min ({int(c)} trips)" for v, c in zip(time_stats['mean'], time_stats['count'])],
+                textposition='top center',
+                textfont=dict(size=12, color='#f9fafb'),
+                line=dict(color=line_color, width=3),
+                marker=dict(size=8, color=line_color),
+                name='Avg Trip Time',
+                hovertemplate='<b>Avg Time:</b> %{y:.1f} min<extra></extra>'
+            ), row=1, col=1)
         else:
-            # Use bar chart for smaller datasets
-            bars = ax.bar(x_pos, time_stats['mean'],
-                         color=metallic_colors, edgecolor=COLOR_PALETTES[CURRENT_PALETTE]['secondary'], linewidth=4, alpha=0.95,
-                         zorder=3)
-            
-            # Add stunning metallic shine effects
-            # Simplified for compatibility
-            
-            # Add beautiful value labels with enhanced styling
-            max_time = time_stats['mean'].max()
-            for i, (value, count, color) in enumerate(zip(time_stats['mean'], time_stats['count'], metallic_colors)):
-                ax.text(i, value + max_time * 0.03, f'{value:.1f} min\n({int(count)} trips)',
-                       ha='center', va='bottom', fontweight='bold', fontsize=11,
-                       color=COLOR_PALETTES[CURRENT_PALETTE]['primary'])
-        
-        # Set X-axis labels
-        ax.set_xticks(x_pos)
-        ax.set_xticklabels(x_labels, rotation=45 if len(x_labels) > 7 else 0, 
-                          ha='right' if len(x_labels) > 7 else 'center')
-        
-        # Enhanced performance zones with gradient colors
-        period_avg = time_stats['mean'].mean()
-        zone_colors = get_gradient_colors(CURRENT_PALETTE, 3)
-        max_time = time_stats['mean'].max()
-        
-        # Average line with enhanced styling
-        ax.axhline(y=period_avg, color=COLOR_PALETTES[CURRENT_PALETTE]['primary'], 
-                  linestyle='--', linewidth=3, alpha=0.8, 
-                  label=f'Period Average: {period_avg:.1f} min', zorder=4)
-        
-        # Beautiful performance zones
-        ax.axhspan(0, period_avg * 0.9, alpha=0.15, color=zone_colors[0], 
-                  label='Excellent Zone (< 90% avg)', zorder=1)
-        ax.axhspan(period_avg * 0.9, period_avg * 1.1, alpha=0.15, color=zone_colors[1], 
-                  label='Good Zone (90-110% avg)', zorder=1)
-        ax.axhspan(period_avg * 1.1, max_time * 1.25, alpha=0.15, color=zone_colors[2], 
-                  label='Improvement Zone (> 110% avg)', zorder=1)
-        
-        # Dynamic title and axis labels based on period type
-        if period_type == 'daily' or freq == 'D':
-            xlabel = 'Date'
-            title = 'Daily Average Trip Time Analysis'
-        elif period_type == 'weekly' or freq == 'W-MON':
-            xlabel = 'Week'
-            title = 'Weekly Average Trip Time Analysis'
-        elif period_type == 'monthly' or freq == 'MS':
-            xlabel = 'Month'
-            title = 'Monthly Average Trip Time Analysis'
-        else:
-            xlabel = 'Year'
-            title = 'Yearly Average Trip Time Analysis'
-        
-        # Enhanced styling
-        ax.set_ylim(0, max_time * 1.25)
-        ax.set_xlabel(xlabel, fontsize=15, fontweight='bold', color=COLOR_PALETTES[CURRENT_PALETTE]['primary'])
-        ax.set_ylabel('Average Trip Time (minutes)', fontsize=15, fontweight='bold', color=COLOR_PALETTES[CURRENT_PALETTE]['primary'])
-        ax.set_title(title, fontsize=18, fontweight='bold', pad=25)
-        
-        # Enhanced legend with custom styling
-        legend = ax.legend(loc='upper right', frameon=True, fancybox=True, shadow=True,
-                          fontsize=11, title='Performance Zones')
-        legend.get_frame().set_facecolor(COLOR_PALETTES[CURRENT_PALETTE]['light'])
-        legend.get_frame().set_alpha(0.9)
-        legend.get_frame().set_edgecolor(metallic_colors[0])
-        legend.get_frame().set_linewidth(2)
-        
-        ax.grid(axis='y', alpha=0.3, linestyle=':', linewidth=1)
-        ax.set_facecolor(get_beautiful_background())
-        
-        plt.tight_layout(rect=[0, 0.05, 1, 0.92])
-        
-        # Save chart and queue for GUI display
+            fig.add_trace(go.Bar(
+                x=x_labels, y=time_stats['mean'], name='Avg Trip Time',
+                marker_color=success_color,
+                text=[f"{v:.1f} min ({int(c)} trips)" for v, c in zip(time_stats['mean'], time_stats['count'])],
+                textposition='outside',
+                textfont=dict(size=12, color='#f9fafb'),
+                hovertemplate='<b>Avg Time:</b> %{y:.1f} min<extra></extra>'
+            ), row=1, col=1)
+
+        # Update axes
+        fig.update_xaxes(title_text=xlabel, tickangle=45 if len(x_labels) > 7 else 0, row=1, col=1)
+        fig.update_yaxes(title_text='Average Trip Time (minutes)', range=[0, max_time * 1.25], row=1, col=1)
+
+        # Final layout improvements - Clean transparent background with subtle grid lines
+        fig.update_layout(
+            title=title,
+            hoverlabel=dict(
+                bgcolor='rgba(15,23,42,0.9)',
+                font_size=12,
+                font_family="Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+                font_color='#f9fafb'
+            ),
+            plot_bgcolor='rgba(0,0,0,0)',            # Fully transparent plot background
+            paper_bgcolor='rgba(0,0,0,0)',           # Fully transparent paper background
+            width=1200, 
+            height=700,
+            margin=dict(l=70, r=50, t=90, b=70),
+            font=dict(family="Inter, -apple-system, BlinkMacSystemFont, sans-serif", color='#f9fafb')  # White text
+        )
+
+        # Light subtle grid lines with low opacity - consistent with on-time pickup plot
+        fig.update_xaxes(
+            showgrid=True, 
+            gridcolor='rgba(255,255,255,0.05)',  # Very subtle grid lines
+            zeroline=False,
+            ticklen=6,
+            tickwidth=1.2,
+            tickfont=dict(size=12, color='#f9fafb', family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            title_font=dict(size=16, color='#f9fafb'),
+            title_standoff=18,
+            row=1, col=1
+        )
+        fig.update_yaxes(
+            showgrid=True, 
+            gridcolor='rgba(255,255,255,0.05)',  # Very subtle grid lines
+            zeroline=False,
+            ticklen=6,
+            tickwidth=1.2,
+            tickfont=dict(size=12, color='#f9fafb', family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),
+            title_font=dict(size=16, color='#f9fafb'),
+            title_standoff=22,
+            range=[0, max_time * 1.25],
+            row=1, col=1
+        )
+
+        # Final adjustments
         chart_type = "line_time" if use_line_chart else "bar_time"
         chart_filename = save_chart(fig, f"{period_type}_{chart_type}_analysis")
         return chart_filename
-    
+
+
     def create_on_time_pickup_plot(self, start_date=None, end_date=None, period_type='weekly'):
-        """Create enhanced on-time pickup analysis with dynamic date range support"""
+        """Create on-time pickup dashboard using Plotly with dual axes and improved styling."""
+        
         # Filter data by date range
         filtered_df = self.filter_data_by_date_range(start_date, end_date)
         completed_df = filtered_df[filtered_df['Status'] == 'Completed']
@@ -1346,49 +1088,29 @@ Performance: {performance_text} ({summary['performance_score']:.1f}/100)"""
         else:
             x_labels = [date.strftime('%Y') for date in grouped_data.index]
         
-        # Create figure with enhanced dual y-axis
-        fig = plt.figure(num=get_next_figure_number(), figsize=(16, 9))
-        fig.patch.set_facecolor(get_beautiful_background())
-        ax1 = fig.add_subplot(111)
+        # Color Scheme
+        success_color = '#3b82f6'  # Blue (Primary Color)
+        line_color = '#60a5fa'  # Light Blue for secondary lines
+        max_rate = float(grouped_data['on_time_rate'].max())
+
+        # Create Plotly subplot
+        fig = make_subplots(specs=[[{"secondary_y": True}]])
         
-        # Get stunning metallic colors with shine effects
-        metallic_colors = get_metallic_bar_colors(CURRENT_PALETTE, len(grouped_data))
-        gradient_colors = metallic_colors  # Keep for compatibility
-        
-        # Enhanced on-time rate bars with metallic shine
-        bars1 = ax1.bar(x_pos, grouped_data['on_time_rate'],
-                       color=metallic_colors, edgecolor=COLOR_PALETTES[CURRENT_PALETTE]['secondary'], linewidth=4, alpha=0.95, 
-                       width=0.7, zorder=3)
-        
-        # Add stunning metallic shine effects
-        for bar in bars1:
-            bar.set_path_effects([
-                path_effects.Normal()
-            ])
-        
-        # Add beautiful value labels with enhanced styling
-        max_rate = grouped_data['on_time_rate'].max()
-        for i, (bar, rate, color) in enumerate(zip(bars1, grouped_data['on_time_rate'], gradient_colors)):
-            height = bar.get_height()
-            # Enhanced text styling with shadow effect for elegance
-            ax1.text(bar.get_x() + bar.get_width()/2., height + 2,
-                    f'{rate:.1f}%',
-                    ha='center', va='bottom', fontweight='bold', fontsize=12,
-                    color=COLOR_PALETTES[CURRENT_PALETTE]['primary'])
-        
-        # Enhanced performance zones with gradient colors
-        zone_colors = get_gradient_colors(CURRENT_PALETTE, 3)
-        ax1.axhspan(90, min(110, max_rate + 15), alpha=0.15, color=zone_colors[0], 
-                   label='Excellent Zone (≥90%)', zorder=1)
-        ax1.axhspan(75, 90, alpha=0.15, color=zone_colors[1], 
-                   label='Good Zone (75-90%)', zorder=1)
-        ax1.axhspan(0, 75, alpha=0.15, color=zone_colors[2], 
-                   label='Improvement Zone (<75%)', zorder=1)
-        
-        # Enhanced styling for primary axis
-        ax1.set_ylim(0, min(110, max_rate + 15))
-        
-        # Dynamic X-axis labels and title based on period type
+        # Bar chart for On-Time Rate
+        fig.add_trace(go.Bar(x=x_labels, y=grouped_data['on_time_rate'], name='On-Time Rate',
+                            marker_color=success_color,
+                            text=[f"{v:.1f}%" for v in grouped_data['on_time_rate']], 
+                            textposition='outside', textfont=dict(size=12, color='#f9fafb')),
+                    secondary_y=False)
+
+        # Secondary y-axis for trip count (lines and markers)
+        fig.add_trace(go.Scatter(x=x_labels, y=grouped_data['total_trips'], name='Trip Volume',
+                                mode='lines+markers', 
+                                line=dict(color=line_color, width=3),
+                                marker=dict(size=8, color=line_color)), secondary_y=True)
+
+        # Axes and titles
+        fig.update_yaxes(range=[0, min(110, max_rate + 15)], title_text='On-Time Pickup Rate (%)', secondary_y=False)
         if period_type == 'daily' or freq == 'D':
             xlabel = 'Date'
             title = 'Daily On-Time Pickup Performance Dashboard'
@@ -1402,59 +1124,31 @@ Performance: {performance_text} ({summary['performance_score']:.1f}/100)"""
             xlabel = 'Year'
             title = 'Yearly On-Time Pickup Performance Dashboard'
         
-        ax1.set_xlabel(xlabel, fontsize=15, fontweight='bold', color=COLOR_PALETTES[CURRENT_PALETTE]['primary'])
-        ax1.set_ylabel('On-Time Pickup Rate (%)', fontsize=15, fontweight='bold', 
-                      color=COLOR_PALETTES[CURRENT_PALETTE]['primary'])
-        ax1.tick_params(axis='y', labelcolor=COLOR_PALETTES[CURRENT_PALETTE]['primary'], labelsize=12)
-        ax1.set_title(title, fontsize=18, fontweight='bold', pad=25)
-        ax1.grid(axis='y', alpha=0.3, linestyle=':', linewidth=1)
-        ax1.set_facecolor(COLOR_PALETTES[CURRENT_PALETTE]['light'])
+        fig.update_xaxes(title_text=xlabel, tickangle=45 if len(x_labels) > 7 else 0)
+        fig.update_yaxes(title_text='Number of Trips', secondary_y=True)
         
-        # Set X-axis labels
-        ax1.set_xticks(x_pos)
-        ax1.set_xticklabels(x_labels, rotation=45 if len(x_labels) > 7 else 0, ha='right' if len(x_labels) > 7 else 'center')
-        
-        # Enhanced second y-axis for trip count
-        ax2 = ax1.twinx()
-        
-        # Beautiful line with markers and shadows
-        line_color = COLOR_PALETTES[CURRENT_PALETTE]['warning']
-        line = ax2.plot(x_pos, grouped_data['total_trips'], 
-                       color=line_color, marker='o', linewidth=4, markersize=10, 
-                       label='Trip Volume', alpha=0.9, zorder=4,
-                       markerfacecolor=COLOR_PALETTES[CURRENT_PALETTE]['light'], markeredgecolor=line_color, markeredgewidth=3)
-        
-        # Add shadows to line
-        line[0].set_path_effects([path_effects.Normal()])
-        
-        max_count = grouped_data['total_trips'].max()
-        ax2.set_ylim(0, max_count * 1.15)
-        ax2.set_ylabel('Number of Trips', fontsize=15, fontweight='bold', 
-                      color=COLOR_PALETTES[CURRENT_PALETTE]['warning'])
-        ax2.tick_params(axis='y', labelcolor=COLOR_PALETTES[CURRENT_PALETTE]['warning'], labelsize=12)
-        
-        # Add shadows to bars
-        # Simplified for compatibility
-        
-        # Enhanced combined legend with beautiful styling
-        lines1, labels1 = ax1.get_legend_handles_labels()
-        lines2, labels2 = ax2.get_legend_handles_labels()
-        legend = ax1.legend(lines1 + lines2, labels1 + labels2, loc='upper right', 
-                           frameon=True, fancybox=True, shadow=True, fontsize=11,
-                           title='Performance Metrics')
-        legend.get_frame().set_facecolor(COLOR_PALETTES[CURRENT_PALETTE]['light'])
-        legend.get_frame().set_alpha(0.95)
-        legend.get_frame().set_edgecolor(gradient_colors[0])
-        legend.get_frame().set_linewidth(2)
-        
-        plt.tight_layout(rect=[0, 0.05, 1, 0.94])
-        
-        # Save chart and queue for GUI display
+        # Final layout improvements - Clean transparent background with no grid lines
+        fig.update_layout(
+            title=title,
+            legend_title_text='Performance Metrics',
+            plot_bgcolor='rgba(0,0,0,0)',            # Fully transparent plot background
+            paper_bgcolor='rgba(0,0,0,0)',           # Fully transparent paper background
+            font=dict(color='#f9fafb', family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),  # White text
+            width=1200,
+            height=700,
+            # Light subtle grid lines with low opacity
+            xaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.05)', zeroline=False),  # Very subtle grid lines
+            yaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.05)', zeroline=False),  # Very subtle grid lines
+            # Also add subtle grid lines to secondary y-axis
+            yaxis2=dict(showgrid=False, zeroline=False),  # Keep secondary axis clean to avoid overlap
+        )
+
         chart_filename = save_chart(fig, "on_time_pickup_analysis")
         return chart_filename
+
     
     def create_performance_benchmarking_chart(self, start_date=None, end_date=None, period_type='weekly'):
-        """Create performance benchmarking dashboard with dynamic date range support"""
+        """Create performance benchmarking dashboard with Plotly subplots."""
         # Filter data by date range
         filtered_df = self.filter_data_by_date_range(start_date, end_date)
         completed_df = filtered_df[filtered_df['Status'] == 'Completed']
@@ -1531,7 +1225,7 @@ Performance: {performance_text} ({summary['performance_score']:.1f}/100)"""
             print("No data found after grouping")
             return None
         
-        # Calculate period averages (not just weekly anymore)
+        # Calculate period averages
         period_avg_completion = grouped_metrics['completion_rate'].mean()
         period_avg_ontime = grouped_metrics['On_Time_Pickup'].mean()
         period_avg_time = grouped_metrics['Trip_Time'].mean()
@@ -1557,273 +1251,118 @@ Performance: {performance_text} ({summary['performance_score']:.1f}/100)"""
             x_labels = [date.strftime('%Y') for date in grouped_metrics.index]
         
         # Create 2x2 subplot dashboard
-        fig = plt.figure(num=get_next_figure_number(), figsize=(16, 12))
-        fig.patch.set_facecolor(get_beautiful_background())
+        fig = make_subplots(rows=2, cols=2, subplot_titles=(
+            'Completion Rate vs Period Average',
+            'On-Time Rate vs Period Average',
+            'Trip Time vs Period Average',
+            'Overall Performance Score vs Period Average'
+        ), specs=[[{"type": "xy"}, {"type": "xy"}], [{"type": "xy"}, {"type": "xy"}]])
+
+        # Color scheme - consistent with other plots
+        above_avg_color = '#3b82f6'  # Blue for above average performance
+        below_avg_color = '#60a5fa'  # Light Blue for below average performance
         
-        # Get dark theme colors for sophisticated appeal
-        success_color = COLOR_PALETTES[CURRENT_PALETTE]['success']
-        warning_color = COLOR_PALETTES[CURRENT_PALETTE]['warning']
-        primary_color = COLOR_PALETTES[CURRENT_PALETTE]['primary']
-        
-        # Completion rate comparison
-        ax1 = plt.subplot(2, 2, 1)
-        colors1 = [success_color if x >= period_avg_completion else warning_color for x in grouped_metrics['completion_rate']]
-        bars1 = ax1.bar(x_pos, grouped_metrics['completion_rate'], color=colors1, alpha=0.8, edgecolor=COLOR_PALETTES[CURRENT_PALETTE]['secondary'], linewidth=1)
-        ax1.axhline(y=period_avg_completion, color=primary_color, linestyle='--', linewidth=2, 
-                   label=f'Period Avg: {period_avg_completion:.1f}%')
-        ax1.set_title('Completion Rate vs Period Average', fontweight='bold', fontsize=12, pad=15)
-        ax1.set_ylabel('Completion Rate (%)', fontweight='bold')
-        ax1.legend()
-        ax1.grid(axis='y', alpha=0.3)
-        ax1.set_facecolor(COLOR_PALETTES[CURRENT_PALETTE]['light'])
-        
-        # On-time rate comparison
-        ax2 = plt.subplot(2, 2, 2)
-        colors2 = [success_color if x >= period_avg_ontime else warning_color for x in grouped_metrics['On_Time_Pickup']]
-        bars2 = ax2.bar(x_pos, grouped_metrics['On_Time_Pickup'], color=colors2, alpha=0.8, edgecolor=COLOR_PALETTES[CURRENT_PALETTE]['secondary'], linewidth=1)
-        ax2.axhline(y=period_avg_ontime, color=primary_color, linestyle='--', linewidth=2, 
-                   label=f'Period Avg: {period_avg_ontime:.1f}%')
-        ax2.set_title('On-Time Rate vs Period Average', fontweight='bold', fontsize=12, pad=15)
-        ax2.set_ylabel('On-Time Rate (%)', fontweight='bold')
-        ax2.legend()
-        ax2.grid(axis='y', alpha=0.3)
-        ax2.set_facecolor(COLOR_PALETTES[CURRENT_PALETTE]['light'])
-        
-        # Trip time comparison (lower is better)
-        ax3 = plt.subplot(2, 2, 3)
-        colors3 = [success_color if x <= period_avg_time else warning_color for x in grouped_metrics['Trip_Time']]
-        bars3 = ax3.bar(x_pos, grouped_metrics['Trip_Time'], color=colors3, alpha=0.8, edgecolor=COLOR_PALETTES[CURRENT_PALETTE]['secondary'], linewidth=1)
-        ax3.axhline(y=period_avg_time, color=primary_color, linestyle='--', linewidth=2, 
-                   label=f'Period Avg: {period_avg_time:.1f} min')
-        ax3.set_title('Trip Time vs Period Average', fontweight='bold', fontsize=12, pad=15)
-        ax3.set_ylabel('Avg Trip Time (min)', fontweight='bold')
-        
-        # Dynamic X-axis label based on period type
+        # Completion rate
+        colors1 = [above_avg_color if x >= period_avg_completion else below_avg_color for x in grouped_metrics['completion_rate']]
+        fig.add_trace(go.Bar(x=x_labels, y=grouped_metrics['completion_rate'], 
+                            marker_color=colors1, 
+                            name='Completion Rate',
+                            text=[f"{v:.1f}%" for v in grouped_metrics['completion_rate']],
+                            textposition='outside',
+                            textfont=dict(size=9, color='#f9fafb')), row=1, col=1)
+
+        # On-time rate
+        colors2 = [above_avg_color if x >= period_avg_ontime else below_avg_color for x in grouped_metrics['On_Time_Pickup']]
+        fig.add_trace(go.Bar(x=x_labels, y=grouped_metrics['On_Time_Pickup'], 
+                            marker_color=colors2, 
+                            name='On-Time Rate',
+                            text=[f"{v:.1f}%" for v in grouped_metrics['On_Time_Pickup']],
+                            textposition='outside',
+                            textfont=dict(size=9, color='#f9fafb')), row=1, col=2)
+
+        # Trip time (lower is better)
+        colors3 = [above_avg_color if x >= period_avg_time else below_avg_color for x in grouped_metrics['Trip_Time']]
+        fig.add_trace(go.Bar(x=x_labels, y=grouped_metrics['Trip_Time'], 
+                            marker_color=colors3, 
+                            name='Avg Trip Time (min)',
+                            text=[f"{v:.1f} min" for v in grouped_metrics['Trip_Time']],
+                            textposition='outside',
+                            textfont=dict(size=9, color='#f9fafb')), row=2, col=1)
+
+        # Overall performance score (reverted colors)
+        colors4 = [below_avg_color if x <= period_avg_score else above_avg_color for x in grouped_metrics['performance_score']]
+        fig.add_trace(go.Bar(x=x_labels, y=grouped_metrics['performance_score'], 
+                            marker_color=colors4, 
+                            name='Performance Score',
+                            text=[f"{v:.1f}" for v in grouped_metrics['performance_score']],
+                            textposition='outside',
+                            textfont=dict(size=9, color='#f9fafb')), row=2, col=2)
+
+        # Axis labels
         if period_type == 'daily' or freq == 'D':
             xlabel = 'Date'
-        elif period_type == 'weekly' or freq == 'W-MON':
-            xlabel = 'Week'
-        elif period_type == 'monthly' or freq == 'MS':
-            xlabel = 'Month'
-        else:
-            xlabel = 'Year'
-        
-        ax3.set_xlabel(xlabel, fontweight='bold')
-        ax3.legend()
-        ax3.grid(axis='y', alpha=0.3)
-        ax3.set_facecolor(COLOR_PALETTES[CURRENT_PALETTE]['light'])
-        
-        # Overall performance score
-        ax4 = plt.subplot(2, 2, 4)
-        colors4 = [success_color if x >= period_avg_score else warning_color for x in grouped_metrics['performance_score']]
-        bars4 = ax4.bar(x_pos, grouped_metrics['performance_score'], color=colors4, alpha=0.8, edgecolor=COLOR_PALETTES[CURRENT_PALETTE]['secondary'], linewidth=1)
-        ax4.axhline(y=period_avg_score, color=primary_color, linestyle='--', linewidth=2, 
-                   label=f'Period Avg: {period_avg_score:.1f}')
-        ax4.set_title('Overall Performance Score vs Period Average', fontweight='bold', fontsize=12, pad=15)
-        ax4.set_ylabel('Performance Score', fontweight='bold')
-        ax4.set_xlabel(xlabel, fontweight='bold')
-        ax4.legend()
-        ax4.grid(axis='y', alpha=0.3)
-        ax4.set_facecolor(COLOR_PALETTES[CURRENT_PALETTE]['light'])
-        
-        # Set X-axis labels for all subplots
-        for ax in [ax1, ax2, ax3, ax4]:
-            ax.set_xticks(x_pos)
-            ax.set_xticklabels(x_labels, rotation=45 if len(x_labels) > 7 else 0, ha='right' if len(x_labels) > 7 else 'center')
-        
-        # Dynamic title based on period type
-        if period_type == 'daily' or freq == 'D':
             title = 'Daily Performance Benchmarking Dashboard'
         elif period_type == 'weekly' or freq == 'W-MON':
+            xlabel = 'Week'
             title = 'Weekly Performance Benchmarking Dashboard'
         elif period_type == 'monthly' or freq == 'MS':
+            xlabel = 'Month'
             title = 'Monthly Performance Benchmarking Dashboard'
         else:
+            xlabel = 'Year'
             title = 'Yearly Performance Benchmarking Dashboard'
         
-        fig.suptitle(title, fontsize=18, fontweight='bold', y=0.98)
-        plt.subplots_adjust(hspace=0.4, wspace=0.3)
-        plt.tight_layout(rect=[0, 0.02, 1, 0.95])
-        
-        # Save chart and queue for GUI display
+        # Update all subplot axes with consistent styling
+        for row in [1, 2]:
+            for col in [1, 2]:
+                fig.update_xaxes(
+                    title_text=xlabel, 
+                    tickangle=45 if len(x_labels) > 7 else 0,
+                    showgrid=True, 
+                    gridcolor='rgba(255,255,255,0.05)',  # Very subtle grid lines
+                    zeroline=False,
+                    tickfont=dict(size=10, color='#ffffff'),  # Changed to pure white for better visibility
+                    title_font=dict(size=12, color='#ffffff'),  # Changed to pure white
+                    row=row, col=col
+                )
+                fig.update_yaxes(
+                    showgrid=True, 
+                    gridcolor='rgba(255,255,255,0.05)',  # Very subtle grid lines
+                    zeroline=False,
+                    tickfont=dict(size=10, color='#ffffff'),  # Changed to pure white
+                    title_font=dict(size=12, color='#ffffff'),  # Changed to pure white
+                    row=row, col=col
+                )
+
+        # Clean transparent layout - consistent with other plots
+        fig.update_layout(
+            title=title,
+            title_font=dict(size=16, color='#ffffff', family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),  # Opaque white for main title
+            plot_bgcolor='rgba(0,0,0,0)',  # Fully transparent plot background
+            paper_bgcolor='rgba(0,0,0,0)',  # Fully transparent paper background
+            height=900, 
+            width=1400,
+            font=dict(color='#ffffff', family="Inter, -apple-system, BlinkMacSystemFont, sans-serif"),  # Opaque white for all text
+            showlegend=False,  # Remove legend to keep it clean
+            annotations=[
+                # Add average annotations outside the plot areas
+                dict(text=f'Avg: {period_avg_completion:.1f}%', x=0.48, y=0.85, xref='paper', yref='paper', 
+                    showarrow=False, font=dict(color='#ffffff', size=12)),  # Changed to pure white
+                dict(text=f'Avg: {period_avg_ontime:.1f}%', x=1.02, y=0.85, xref='paper', yref='paper', 
+                    showarrow=False, font=dict(color='#ffffff', size=12)),  # Changed to pure white
+                dict(text=f'Avg: {period_avg_time:.1f} min', x=0.48, y=0.35, xref='paper', yref='paper', 
+                    showarrow=False, font=dict(color='#ffffff', size=12)),  # Changed to pure white
+                dict(text=f'Avg: {period_avg_score:.1f}', x=1.02, y=0.35, xref='paper', yref='paper', 
+                    showarrow=False, font=dict(color='#ffffff', size=12))  # Changed to pure white
+            ]
+        )
+
+        # Ensure subplot titles are opaque
+        fig.for_each_annotation(lambda a: a.update(font=dict(color='#ffffff', size=12)))
+
         chart_filename = save_chart(fig, f"{period_type}_performance_benchmarking")
         return chart_filename
     
-    def create_performance_heatmap(self, start_date=None, end_date=None, period_type='weekly'):
-        """Create performance heatmap with dynamic date range support"""
-        # Filter data by date range
-        filtered_df = self.filter_data_by_date_range(start_date, end_date)
-        completed_df = filtered_df[filtered_df['Status'] == 'Completed']
-        
-        if len(completed_df) == 0:
-            print("No completed trips to analyze for the specified date range")
-            return None
-        
-        # Get appropriate grouping frequency and labels
-        freq, x_labels = self.get_grouping_freq_and_labels(filtered_df, period_type)
-        
-        # Group data by the appropriate frequency
-        if freq == 'D':
-            # Group by day
-            grouped_metrics = filtered_df.groupby(filtered_df['Date'].dt.date).agg({
-                'Status': lambda x: (x == 'Completed').sum() / len(x) * 100  # completion rate
-            })
-            
-            completed_grouped = completed_df.groupby(completed_df['Date'].dt.date).agg({
-                'Trip_Time': 'mean',
-                'On_Time_Pickup': lambda x: (x == 'Yes').sum() / len(x) * 100
-            })
-        elif freq == 'W-MON':
-            # Group by week
-            grouped_metrics = filtered_df.groupby(pd.Grouper(key='Date', freq='W-MON')).agg({
-                'Status': lambda x: (x == 'Completed').sum() / len(x) * 100  # completion rate
-            })
-            
-            completed_grouped = completed_df.groupby(pd.Grouper(key='Date', freq='W-MON')).agg({
-                'Trip_Time': 'mean',
-                'On_Time_Pickup': lambda x: (x == 'Yes').sum() / len(x) * 100
-            })
-        elif freq == 'MS':
-            # Group by month
-            grouped_metrics = filtered_df.groupby(pd.Grouper(key='Date', freq='MS')).agg({
-                'Status': lambda x: (x == 'Completed').sum() / len(x) * 100  # completion rate
-            })
-            
-            completed_grouped = completed_df.groupby(pd.Grouper(key='Date', freq='MS')).agg({
-                'Trip_Time': 'mean',
-                'On_Time_Pickup': lambda x: (x == 'Yes').sum() / len(x) * 100
-            })
-        else:
-            # Group by year
-            grouped_metrics = filtered_df.groupby(pd.Grouper(key='Date', freq='YS')).agg({
-                'Status': lambda x: (x == 'Completed').sum() / len(x) * 100  # completion rate
-            })
-            
-            completed_grouped = completed_df.groupby(pd.Grouper(key='Date', freq='YS')).agg({
-                'Trip_Time': 'mean',
-                'On_Time_Pickup': lambda x: (x == 'Yes').sum() / len(x) * 100
-            })
-        
-        # Combine and normalize
-        grouped_metrics.columns = ['completion_rate']
-        grouped_metrics = grouped_metrics.join(completed_grouped)
-        
-        # Remove empty periods
-        grouped_metrics = grouped_metrics[grouped_metrics['completion_rate'] > 0]
-        
-        if len(grouped_metrics) == 0:
-            print("No data found after grouping")
-            return None
-        
-        # Calculate trip efficiency (inverse of time, normalized) - NOW DYNAMIC!
-        max_time = filtered_df['Trip_Time'].max()  # Use filtered date range, not entire dataset
-        grouped_metrics['trip_efficiency'] = (max_time - grouped_metrics['Trip_Time']) / max_time * 100
-        
-        # Create X-axis labels based on frequency
-        if freq == 'D':
-            x_labels = [date.strftime('%a %m/%d') for date in grouped_metrics.index]
-        elif freq == 'W-MON':
-            x_labels = [f"Week {date.strftime('%m/%d')}" for date in grouped_metrics.index]
-        elif freq == 'MS':
-            x_labels = [date.strftime('%b %Y') for date in grouped_metrics.index]
-        else:
-            x_labels = [date.strftime('%Y') for date in grouped_metrics.index]
-        
-        heatmap_data = grouped_metrics[['completion_rate', 'On_Time_Pickup', 'trip_efficiency']].T
-        heatmap_data.index = ['Completion Rate', 'On-Time Rate', 'Trip Efficiency']
-        
-        # Create figure with subplots
-        fig = plt.figure(num=get_next_figure_number(), figsize=(16, 8))
-        fig.patch.set_facecolor(get_beautiful_background())
-        
-        # Heatmap
-        ax1 = plt.subplot(1, 2, 1)
-        
-        # Create custom colormap
-        cmap = create_custom_colormap(CURRENT_PALETTE)
-        
-        im = ax1.imshow(heatmap_data.values, cmap=cmap, aspect='auto', interpolation='nearest')
-        
-        # Set ticks and labels
-        ax1.set_xticks(range(len(heatmap_data.columns)))
-        ax1.set_yticks(range(len(heatmap_data.index)))
-        ax1.set_xticklabels(x_labels, rotation=45 if len(x_labels) > 7 else 0)
-        ax1.set_yticklabels(heatmap_data.index)
-        
-        # Add text annotations with enhanced styling
-        for i in range(len(heatmap_data.index)):
-            for j in range(len(heatmap_data.columns)):
-                value = heatmap_data.iloc[i, j]
-                # Enhanced text with shadow effect for elegance
-                ax1.text(j, i, f'{value:.1f}%', ha='center', va='center', 
-                        color=COLOR_PALETTES[CURRENT_PALETTE]['light'] if value < 50 else COLOR_PALETTES[CURRENT_PALETTE]['dark'], fontweight='bold', fontsize=11)
-        
-        # Dynamic title based on period type
-        if period_type == 'daily' or freq == 'D':
-            heatmap_title = 'Daily Performance Intensity Heatmap'
-        elif period_type == 'weekly' or freq == 'W-MON':
-            heatmap_title = 'Weekly Performance Intensity Heatmap'
-        elif period_type == 'monthly' or freq == 'MS':
-            heatmap_title = 'Monthly Performance Intensity Heatmap'
-        else:
-            heatmap_title = 'Yearly Performance Intensity Heatmap'
-        
-        ax1.set_title(heatmap_title, fontsize=14, fontweight='bold', pad=15)
-        
-        # Add colorbar
-        cbar = plt.colorbar(im, ax=ax1, shrink=0.8)
-        cbar.set_label('Performance Level (%)', fontweight='bold')
-        
-        # Period averages bar chart
-        ax2 = plt.subplot(1, 2, 2)
-        
-        period_avgs = heatmap_data.mean(axis=1)
-        colors = get_gradient_colors(CURRENT_PALETTE, len(period_avgs))
-        
-        bars = ax2.barh(period_avgs.index, period_avgs.values, color=colors, alpha=0.8)
-        
-        # Add value labels with enhanced styling
-        for bar, value in zip(bars, period_avgs.values):
-            width = bar.get_width()
-            # Enhanced text with shadow effect for elegance
-            ax2.text(width + 1, bar.get_y() + bar.get_height()/2.,
-                    f'{value:.1f}%', ha='left', va='center', fontweight='bold', fontsize=11)
-            # Add subtle shadow for depth
-            ax2.text(width + 2, bar.get_y() + bar.get_height()/2. - 0.1,
-                    f'{value:.1f}%', ha='left', va='center', fontweight='bold', fontsize=11, alpha=0.3, color=COLOR_PALETTES[CURRENT_PALETTE]['secondary'])
-        
-        # Dynamic X-axis label based on period type
-        if period_type == 'daily' or freq == 'D':
-            xlabel = 'Daily Average (%)'
-        elif period_type == 'weekly' or freq == 'W-MON':
-            xlabel = 'Weekly Average (%)'
-        elif period_type == 'monthly' or freq == 'MS':
-            xlabel = 'Monthly Average (%)'
-        else:
-            xlabel = 'Yearly Average (%)'
-        
-        ax2.set_xlabel(xlabel, fontweight='bold')
-        ax2.set_title('Period Performance Averages', fontsize=14, fontweight='bold', pad=15)
-        ax2.grid(axis='x', alpha=0.3)
-        ax2.set_xlim(0, 110)
-        
-        # Dynamic main title based on period type
-        if period_type == 'daily' or freq == 'D':
-            main_title = 'Daily Performance Pattern Analysis'
-        elif period_type == 'weekly' or freq == 'W-MON':
-            main_title = 'Weekly Performance Pattern Analysis'
-        elif period_type == 'monthly' or freq == 'MS':
-            main_title = 'Monthly Performance Pattern Analysis'
-        else:
-            main_title = 'Yearly Performance Pattern Analysis'
-        
-        plt.suptitle(main_title, fontsize=18, fontweight='bold', y=0.95,
-                     )
-        plt.subplots_adjust(wspace=0.3, top=0.85, bottom=0.15)
-        
-        # Save chart and queue for GUI display
-        chart_filename = save_chart(fig, f"{period_type}_performance_heatmap")
-        return chart_filename
     
     # Handler methods for tool execution
     def handle_weekly_trip_summary(self, args):
@@ -2106,41 +1645,7 @@ Performance: {performance_text} ({summary['performance_score']:.1f}/100)"""
         
         return {"response": response, "chart": chart_filename}
     
-    def handle_performance_heatmap(self, args):
-        """Handle performance heatmap analysis with dynamic date range support"""
-        start_date = args.get('start_date')
-        end_date = args.get('end_date')
-        period_type = args.get('period_type', 'weekly')
-        date_description = args.get('date_description', '')
-        
-        # Filter data by date range
-        filtered_df = self.filter_data_by_date_range(start_date, end_date)
-        summary = self.get_summary(filtered_df)
-        
-        # Generate dynamic chart
-        chart_filename = self.create_performance_heatmap(start_date, end_date, period_type)
-        
-        if chart_filename is None:
-            return "❌ No data found for the specified date range."
-        
-        response = f"""🔥 **DYNAMIC PERFORMANCE HEATMAP ANALYSIS**
 
-🎯 **Analysis Period:** {date_description or f"{start_date} to {end_date}"}
-⏰ **Time Grouping:** {self.get_grouping_freq_and_labels(filtered_df, period_type)[0]}
-
-🌡️ **Intensity Mapping:**
-• Performance patterns across {period_type} periods and metrics
-• Visual intensity correlation
-• {period_type.capitalize()} average benchmarks
-
-📊 **Metric Coverage:**
-• Completion rates
-• On-time performance
-• Trip efficiency scores
-
-🎨 **Dynamic performance heatmap generated showing intensity patterns and {period_type} averages!**"""
-        
-        return {"response": response, "chart": chart_filename}
 
 # Tool definitions for LLM with enhanced dynamic capabilities
 TOOL_DEFINITIONS = [
@@ -2172,10 +1677,7 @@ TOOL_DEFINITIONS = [
         "name": "get_performance_benchmarking",
         "description": "🏆 DYNAMIC PERFORMANCE BENCHMARKING: Create intelligent performance comparison dashboard with date range support. Automatically adapts time grouping and chart types based on data range. Compares performance against period averages with color-coded insights. Use for performance comparison, benchmarking, comparing against averages, performance standards, or how numbers compare to benchmarks for any time period."
     },
-    {
-        "name": "get_performance_heatmap",
-        "description": "🔥 DYNAMIC PERFORMANCE HEATMAP: Create intelligent performance heatmap with date range support. Automatically adapts time grouping (daily/weekly/monthly/yearly) based on data range. Shows intensity patterns across metrics and time periods with visual correlation analysis. Use for performance patterns, heatmap analysis, intensity mapping, visual performance analysis, patterns across time, or performance heat mapping for any time period."
-    }
+
 ]
 
 class ToolExecutor:
@@ -2192,7 +1694,7 @@ class ToolExecutor:
             "get_trip_time_analysis": self.analytics_tools.handle_trip_time_analysis,
             "get_completion_rate_analysis": self.analytics_tools.handle_completion_rate_analysis,
             "get_performance_benchmarking": self.analytics_tools.handle_performance_benchmarking,
-            "get_performance_heatmap": self.analytics_tools.handle_performance_heatmap
+
         }
     
     def execute_tool(self, tool_name, tool_args):
@@ -2240,7 +1742,7 @@ def process_user_query(user_query, analytics_tools, tool_executor):
     trip_indicators = ['trip', 'cancel', 'complete', 'week', 'percentage', 'data', 'plot', 
                       'on-time', 'pickup', 'time', 'duration', 'average', 'rate', 'punctual',
                       'analytics', 'analysis', 'summary', 'report', 'benchmark', 'benchmarking',
-                      'compare', 'comparison', 'performance', 'vs', 'against', 'daily', 'heatmap',
+                      'compare', 'comparison', 'performance', 'vs', 'against', 'daily',
                       'multi-axis', 'dashboard', 'pattern']
     
     # Check if query is related to trip analytics
